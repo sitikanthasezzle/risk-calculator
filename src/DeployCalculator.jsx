@@ -1,260 +1,260 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
-const FIELDS = [
-  {
-    key: 'filesChanged',
-    label: 'Files Changed',
-    icon: '🗂️',
-    placeholder: '0',
-    accent: '#818cf8',   // indigo
-    glow: 'rgba(129,140,248,0.15)',
-  },
-  {
-    key: 'linesAdded',
-    label: 'Lines Added',
-    icon: '📝',
-    placeholder: '0',
-    accent: '#34d399',   // emerald
-    glow: 'rgba(52,211,153,0.15)',
-  },
-  {
-    key: 'timeSinceLastDeploy',
-    label: 'Hours Since Last Deploy',
-    icon: '⏰',
-    placeholder: '0',
-    accent: '#f472b6',   // pink
-    glow: 'rgba(244,114,182,0.15)',
-  },
-];
-
-export default function DeployCalculator() {
-  const [values, setValues] = useState({ filesChanged: '5', linesAdded: '100', timeSinceLastDeploy: '24' });
-  const [focused, setFocused] = useState(null);
+function DeployCalculator() {
+  const [filesChanged, setFilesChanged] = useState(5);
+  const [linesAdded, setLinesAdded] = useState(100);
+  const [hoursSinceLastDeploy, setHoursSinceLastDeploy] = useState(24);
   const [isFridayAfternoon, setIsFridayAfternoon] = useState(false);
-  const [riskScore, setRiskScore] = useState(null);
-  const [showResult, setShowResult] = useState(false);
+  const [riskScore, setRiskScore] = useState(0);
 
-  const set = (key, val) => setValues(v => ({ ...v, [key]: val }));
+  useEffect(() => {
+    calculateRiskScore();
+  }, [filesChanged, linesAdded, hoursSinceLastDeploy, isFridayAfternoon]);
 
   const calculateRiskScore = () => {
-    const { filesChanged, linesAdded, timeSinceLastDeploy } = values;
-    if (!filesChanged && !linesAdded && !timeSinceLastDeploy && !isFridayAfternoon) {
-      setShowResult(false);
-      return;
-    }
-    setShowResult(true);
-
     if (isFridayAfternoon) {
-      setRiskScore(95 + Math.floor(Math.random() * 6));
+      setRiskScore(95 + Math.random() * 5);
       return;
     }
 
     let score = 0;
-    const files = parseInt(filesChanged) || 0;
-    if (files > 0) score += Math.min(30, files * 2);
+    score += Math.min(filesChanged * 2, 30);
+    score += Math.min(linesAdded / 10, 40);
 
-    const lines = parseInt(linesAdded) || 0;
-    if (lines > 0) score += Math.min(40, lines / 10);
-
-    const hours = parseInt(timeSinceLastDeploy) || 0;
-    if (hours > 0) {
-      if (hours < 1) score += 5;
-      else if (hours < 24) score += 10;
-      else if (hours < 168) score += 20;
-      else score += 30;
+    if (hoursSinceLastDeploy < 1) {
+      score += 25;
+    } else if (hoursSinceLastDeploy > 168) {
+      score += 20;
+    } else {
+      score += Math.max(0, 10 - hoursSinceLastDeploy / 24);
     }
 
-    setRiskScore(Math.min(100, Math.round(score)));
+    setRiskScore(Math.min(score, 100));
   };
 
-  const riskTier = riskScore === null ? null : riskScore < 30 ? 'low' : riskScore < 60 ? 'mid' : 'high';
-
-  const riskPalette = {
-    low:  { bar: 'linear-gradient(90deg,#34d399,#059669)', badge: '#059669', msg: '✅ Looking good! Ship it!',       label: 'Low Risk' },
-    mid:  { bar: 'linear-gradient(90deg,#fbbf24,#f97316)', badge: '#f97316', msg: '⚠️ Proceed with caution',        label: 'Medium Risk' },
-    high: { bar: 'linear-gradient(90deg,#f87171,#dc2626)', badge: '#dc2626', msg: '🚨 Maybe wait until Monday...',   label: 'High Risk' },
+  const getRiskColor = () => {
+    if (isFridayAfternoon) return 'from-red-500 to-rose-600';
+    if (riskScore < 30) return 'from-green-400 to-emerald-500';
+    if (riskScore < 60) return 'from-yellow-400 to-amber-500';
+    return 'from-red-500 to-rose-600';
   };
 
-  const palette = riskTier ? riskPalette[riskTier] : null;
-  const fridayMsg = "It's Friday... but hey, YOLO! 🚀";
+  const getRiskLabel = () => {
+    if (isFridayAfternoon) return "It's Friday... but hey, YOLO! 🚀";
+    if (riskScore < 30) return 'Deploy with Confidence! 🟢';
+    if (riskScore < 60) return 'Proceed with Caution 🟡';
+    return 'Maybe Wait Until Monday? 🔴';
+  };
+
+  const getRiskEmoji = () => {
+    if (isFridayAfternoon) return '🍻';
+    if (riskScore < 30) return '✅';
+    if (riskScore < 60) return '⚠️';
+    return '🚨';
+  };
+
+  const getAdviceColor = () => {
+    if (isFridayAfternoon || riskScore >= 60) return '#fca5a5';
+    if (riskScore < 30) return '#86efac';
+    return '#fde68a';
+  };
+
+  const getAdviceText = () => {
+    if (isFridayAfternoon) return 'Everyone knows Friday deployments are legendary... for all the wrong reasons!';
+    if (riskScore < 30) return 'Green light! This looks like a safe deployment.';
+    if (riskScore < 60) return 'Think twice, test thrice, then maybe deploy.';
+    return 'High risk detected! Consider breaking this into smaller changes.';
+  };
 
   return (
-    <div className="relative z-10 w-full max-w-xl px-3 sm:px-4 md:px-6">
+    <div className="relative z-10 w-full max-w-2xl px-4 flex flex-col items-center">
+
+      {/* Title */}
+      <div className="text-center mb-8">
+        <h1
+          className="text-4xl sm:text-5xl font-bold mb-2 drop-shadow-lg"
+          style={{
+            background: 'linear-gradient(90deg,#86efac,#22c55e)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+          }}
+        >
+          Should I Deploy? 🤔
+        </h1>
+        <p style={{ color: '#6b7280' }}>The ultimate deployment risk calculator</p>
+      </div>
 
       {/* Card */}
       <div
-        className="rounded-2xl sm:rounded-3xl overflow-hidden"
+        className="w-full rounded-3xl shadow-2xl p-8"
         style={{
-          background: 'linear-gradient(160deg, #1a1a2e 0%, #13131f 100%)',
-          boxShadow: '0 0 0 1px rgba(255,255,255,0.07), 0 16px 40px rgba(0,0,0,0.7)',
+          background: 'linear-gradient(160deg, #0d1f14 0%, #091409 100%)',
+          border: '1px solid rgba(74,222,128,0.15)',
+          boxShadow: '0 0 0 1px rgba(74,222,128,0.1), 0 24px 48px rgba(0,0,0,0.6)',
         }}
       >
-        {/* Top accent bar */}
-        <div style={{ height: 3, background: 'linear-gradient(90deg,#818cf8,#a78bfa,#f472b6)' }} />
+        {/* Sliders */}
+        <div className="space-y-6 mb-8">
 
-        <div className="p-4 sm:p-6 md:p-8">
-          {/* Title */}
-          <div className="mb-6 sm:mb-8 text-center">
-            <h1
-              className="text-2xl sm:text-3xl md:text-4xl font-black mb-1 tracking-tight"
+          {/* Files Changed */}
+          <div>
+            <label className="flex justify-between text-sm font-semibold mb-2" style={{ color: '#d1fae5' }}>
+              <span>Files Changed</span>
+              <span style={{ color: '#4ade80' }}>{filesChanged}</span>
+            </label>
+            <input
+              type="range" min="1" max="50" value={filesChanged}
+              onChange={(e) => setFilesChanged(Number(e.target.value))}
+              className="w-full h-2 rounded-lg appearance-none cursor-pointer slider"
+              style={{ background: `linear-gradient(to right, #4ade80 0%, #4ade80 ${(filesChanged / 50) * 100}%, rgba(74,222,128,0.15) ${(filesChanged / 50) * 100}%, rgba(74,222,128,0.15) 100%)` }}
+            />
+          </div>
+
+          {/* Lines Added */}
+          <div>
+            <label className="flex justify-between text-sm font-semibold mb-2" style={{ color: '#d1fae5' }}>
+              <span>Lines Added</span>
+              <span style={{ color: '#86efac' }}>{linesAdded}</span>
+            </label>
+            <input
+              type="range" min="10" max="1000" step="10" value={linesAdded}
+              onChange={(e) => setLinesAdded(Number(e.target.value))}
+              className="w-full h-2 rounded-lg appearance-none cursor-pointer slider"
+              style={{ background: `linear-gradient(to right, #86efac 0%, #86efac ${((linesAdded - 10) / 990) * 100}%, rgba(74,222,128,0.15) ${((linesAdded - 10) / 990) * 100}%, rgba(74,222,128,0.15) 100%)` }}
+            />
+          </div>
+
+          {/* Hours Since Last Deploy */}
+          <div>
+            <label className="flex justify-between text-sm font-semibold mb-2" style={{ color: '#d1fae5' }}>
+              <span>Hours Since Last Deploy</span>
+              <span style={{ color: '#6ee7b7' }}>{hoursSinceLastDeploy}h</span>
+            </label>
+            <input
+              type="range" min="0" max="336" step="1" value={hoursSinceLastDeploy}
+              onChange={(e) => setHoursSinceLastDeploy(Number(e.target.value))}
+              className="w-full h-2 rounded-lg appearance-none cursor-pointer slider"
+              style={{ background: `linear-gradient(to right, #6ee7b7 0%, #6ee7b7 ${(hoursSinceLastDeploy / 336) * 100}%, rgba(74,222,128,0.15) ${(hoursSinceLastDeploy / 336) * 100}%, rgba(74,222,128,0.15) 100%)` }}
+            />
+          </div>
+
+          {/* Friday Checkbox */}
+          <div
+            className="flex items-center gap-3 p-4 rounded-xl cursor-pointer select-none transition-all duration-200"
+            style={{
+              background: isFridayAfternoon ? 'rgba(239,68,68,0.1)' : 'rgba(74,222,128,0.05)',
+              border: `1.5px solid ${isFridayAfternoon ? 'rgba(239,68,68,0.4)' : 'rgba(74,222,128,0.15)'}`,
+            }}
+            onClick={() => setIsFridayAfternoon(v => !v)}
+          >
+            <div
+              className="flex-shrink-0 flex items-center justify-center rounded"
               style={{
-                background: 'linear-gradient(90deg,#c4b5fd,#818cf8)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
+                width: 20, height: 20,
+                background: isFridayAfternoon ? '#ef4444' : 'rgba(255,255,255,0.08)',
+                border: `2px solid ${isFridayAfternoon ? '#ef4444' : 'rgba(255,255,255,0.2)'}`,
               }}
             >
-              Should I Deploy?
-            </h1>
-            <p className="text-xs sm:text-sm" style={{ color: '#4b5563' }}>
-              The only deploy risk calculator you'll ever need
+              {isFridayAfternoon && (
+                <svg width="12" height="10" viewBox="0 0 12 10" fill="none">
+                  <path d="M1 5l3.5 3.5L11 1" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              )}
+            </div>
+            <span className="text-sm font-semibold" style={{ color: isFridayAfternoon ? '#fca5a5' : '#9ca3af' }}>
+              Is it Friday after 3pm? 🕒
+            </span>
+          </div>
+        </div>
+
+        {/* Risk Score Display */}
+        <div
+          className="rounded-2xl p-6"
+          style={{
+            background: isFridayAfternoon
+              ? 'linear-gradient(135deg,rgba(239,68,68,0.12),rgba(220,38,38,0.08))'
+              : riskScore < 30
+              ? 'linear-gradient(135deg,rgba(74,222,128,0.1),rgba(34,197,94,0.06))'
+              : riskScore < 60
+              ? 'linear-gradient(135deg,rgba(251,191,36,0.1),rgba(245,158,11,0.06))'
+              : 'linear-gradient(135deg,rgba(239,68,68,0.12),rgba(220,38,38,0.08))',
+            border: `1px solid ${isFridayAfternoon || riskScore >= 60 ? 'rgba(239,68,68,0.25)' : riskScore < 30 ? 'rgba(74,222,128,0.25)' : 'rgba(251,191,36,0.25)'}`,
+          }}
+        >
+          <div className="text-center mb-4">
+            <div className="text-6xl mb-2" style={{ animation: 'bounceSlow 2s ease-in-out infinite' }}>
+              {getRiskEmoji()}
+            </div>
+            <h2 className="text-3xl font-bold mb-1" style={{ color: '#e5e7eb' }}>
+              Risk Score: {Math.round(riskScore)}
+            </h2>
+            <p className="text-lg font-semibold" style={{ color: isFridayAfternoon || riskScore >= 60 ? '#fca5a5' : riskScore < 30 ? '#4ade80' : '#fbbf24' }}>
+              {getRiskLabel()}
             </p>
           </div>
 
-          {/* Input fields */}
-          <div className="space-y-3 sm:space-y-4">
-            {FIELDS.map(({ key, label, icon, placeholder, accent, glow }) => (
-              <div key={key}>
-                <label
-                  className="flex items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2 text-[10px] sm:text-xs font-bold uppercase tracking-wide sm:tracking-widest"
-                  style={{ color: focused === key ? accent : '#6b7280' }}
-                >
-                  <span
-                    className="flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-md text-xs sm:text-sm"
-                    style={{ background: focused === key ? glow : 'rgba(255,255,255,0.05)' }}
-                  >
-                    {icon}
-                  </span>
-                  <span className="leading-none">{label}</span>
-                </label>
-                <div
-                  className="rounded-lg sm:rounded-xl transition-all duration-200"
-                  style={{
-                    background: '#0f0f1a',
-                    border: `1.5px solid ${focused === key ? accent : 'rgba(255,255,255,0.07)'}`,
-                    boxShadow: focused === key ? `0 0 0 3px ${glow}` : 'none',
-                  }}
-                >
-                  <input
-                    type="number"
-                    min="0"
-                    value={values[key]}
-                    onChange={(e) => set(key, e.target.value)}
-                    onFocus={() => setFocused(key)}
-                    onBlur={() => setFocused(null)}
-                    placeholder={placeholder}
-                    className="w-full px-3 sm:px-4 py-2.5 sm:py-3 bg-transparent outline-none"
-                    style={{ color: '#e5e7eb', fontSize: '16px' }}
-                  />
-                </div>
-              </div>
-            ))}
-
-            {/* Friday toggle — pill style */}
+          {/* Risk Bar */}
+          <div className="relative h-7 rounded-full overflow-hidden mb-4" style={{ background: 'rgba(0,0,0,0.35)' }}>
             <div
-              className="flex items-center justify-between px-3 sm:px-4 py-2.5 sm:py-3 rounded-lg sm:rounded-xl cursor-pointer select-none transition-all duration-200"
-              style={{
-                background: isFridayAfternoon ? 'rgba(251,191,36,0.08)' : '#0f0f1a',
-                border: `1.5px solid ${isFridayAfternoon ? '#fbbf24' : 'rgba(255,255,255,0.07)'}`,
-              }}
-              onClick={() => setIsFridayAfternoon(v => !v)}
+              className={`h-full bg-gradient-to-r ${getRiskColor()} flex items-center justify-end pr-3 transition-all duration-700 ease-out`}
+              style={{ width: `${Math.max(riskScore, 5)}%` }}
             >
-              <span className="flex items-center gap-2 sm:gap-3">
-                <span
-                  className="flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-md text-xs sm:text-sm"
-                  style={{ background: isFridayAfternoon ? 'rgba(251,191,36,0.2)' : 'rgba(255,255,255,0.05)' }}
-                >
-                  🍺
-                </span>
-                <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wide sm:tracking-widest leading-none" style={{ color: isFridayAfternoon ? '#fbbf24' : '#6b7280' }}>
-                  Is it Friday after 3pm?
-                </span>
+              <span className="text-white font-bold text-xs drop-shadow">
+                {Math.round(riskScore)}%
               </span>
-              {/* Toggle pill */}
-              <div
-                className="relative flex-shrink-0 rounded-full transition-all duration-300"
-                style={{
-                  width: 36, height: 20,
-                  background: isFridayAfternoon ? '#fbbf24' : 'rgba(255,255,255,0.1)',
-                }}
-              >
-                <div
-                  className="absolute top-0.5 rounded-full transition-all duration-300"
-                  style={{
-                    width: 16, height: 16,
-                    background: '#fff',
-                    left: isFridayAfternoon ? 18 : 2,
-                    boxShadow: '0 1px 4px rgba(0,0,0,0.4)',
-                  }}
-                />
-              </div>
             </div>
-
-            {/* Button */}
-            <button
-              onClick={calculateRiskScore}
-              className="w-full py-3 sm:py-4 rounded-lg sm:rounded-xl font-black text-white tracking-wide uppercase transition-all duration-200 active:scale-[0.98] text-sm sm:text-base"
-              style={{
-                letterSpacing: '0.08em',
-                background: 'linear-gradient(135deg,#818cf8,#7c3aed)',
-                boxShadow: '0 4px 28px rgba(124,58,237,0.45)',
-              }}
-              onMouseEnter={e => e.currentTarget.style.boxShadow = '0 6px 36px rgba(124,58,237,0.65)'}
-              onMouseLeave={e => e.currentTarget.style.boxShadow = '0 4px 28px rgba(124,58,237,0.45)'}
-            >
-              Calculate Risk 🎲
-            </button>
           </div>
 
-          {/* Result */}
-          {showResult && riskScore !== null && palette && (
-            <div className="mt-5 sm:mt-7 animate-fadeIn">
-              {/* Divider */}
-              <div className="mb-4 sm:mb-5" style={{ height: 1, background: 'rgba(255,255,255,0.06)' }} />
-
-              <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 sm:gap-0 mb-3">
-                <span className="text-xl sm:text-2xl font-black" style={{ color: '#e5e7eb' }}>
-                  {riskScore}
-                  <span className="text-xs sm:text-sm font-normal ml-1" style={{ color: '#4b5563' }}>/100</span>
-                </span>
-                <span
-                  className="px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wide sm:tracking-wider self-start sm:self-auto"
-                  style={{ background: `${palette.badge}22`, color: palette.badge, border: `1px solid ${palette.badge}55` }}
-                >
-                  {isFridayAfternoon ? 'Danger Zone' : palette.label}
-                </span>
-              </div>
-
-              {/* Progress bar */}
-              <div className="rounded-full overflow-hidden mb-3 sm:mb-4" style={{ height: 6, background: '#0f0f1a' }}>
-                <div
-                  className="h-full rounded-full transition-all duration-700 ease-out"
-                  style={{ width: `${riskScore}%`, background: isFridayAfternoon ? 'linear-gradient(90deg,#fbbf24,#f97316)' : palette.bar }}
-                />
-              </div>
-
-              {/* Message card */}
-              <div
-                className="p-4 sm:p-5 rounded-xl sm:rounded-2xl text-center"
-                style={{
-                  background: isFridayAfternoon
-                    ? 'linear-gradient(135deg,rgba(251,191,36,0.12),rgba(249,115,22,0.12))'
-                    : `linear-gradient(135deg,${palette.badge}18,${palette.badge}08)`,
-                  border: `1px solid ${isFridayAfternoon ? '#fbbf2440' : palette.badge + '33'}`,
-                }}
-              >
-                <p className="text-base sm:text-lg md:text-xl font-extrabold" style={{ color: isFridayAfternoon ? '#fbbf24' : palette.badge }}>
-                  {isFridayAfternoon ? fridayMsg : palette.msg}
-                </p>
-              </div>
-            </div>
-          )}
+          {/* Advice */}
+          <p className="text-center text-sm font-medium" style={{ color: getAdviceColor() }}>
+            {getAdviceText()}
+          </p>
         </div>
       </div>
 
       {/* Footer */}
-      <p className="text-center mt-4 sm:mt-5 px-2 text-[10px] sm:text-xs" style={{ color: '#374151' }}>
-        For entertainment only — always test before deploying!
+      <p className="text-center mt-5 text-xs" style={{ color: '#374151' }}>
+        Remember: With great power comes great responsibility 🕷️
       </p>
+
+      <style>{`
+        @keyframes bounceSlow {
+          0%, 100% { transform: translateY(0); }
+          50% { transform: translateY(-8px); }
+        }
+
+        .slider::-webkit-slider-thumb {
+          appearance: none;
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #22c55e, #15803d);
+          cursor: pointer;
+          box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+          transition: transform 0.15s;
+        }
+
+        .slider::-webkit-slider-thumb:hover {
+          transform: scale(1.2);
+        }
+
+        .slider::-moz-range-thumb {
+          width: 20px;
+          height: 20px;
+          border-radius: 50%;
+          background: linear-gradient(135deg, #22c55e, #15803d);
+          cursor: pointer;
+          border: none;
+          box-shadow: 0 2px 10px rgba(0,0,0,0.4);
+          transition: transform 0.15s;
+        }
+
+        .slider::-moz-range-thumb:hover {
+          transform: scale(1.2);
+        }
+      `}</style>
     </div>
   );
 }
+
+export default DeployCalculator;
